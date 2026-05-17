@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NovaBank — Galactic Wallet</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+<!-- Using the UMD bundle of Ethers v5.7.2 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+
+<style>
+:root{
+  --void:#02020a;
+  --star:#f8f8ff;
+  --nova:#c084fc;
+  --pulse:#818cf8;
+  --glow:#38bdf8;
+  --credit:#34d399;
+  --glass:rgba(255,255,255,0.04);
+  --glass-border:rgba(255,255,255,0.08);
+  --font-head:'Orbitron', monospace;
+  --font-body:'DM Sans', sans-serif;
+}
+
+*{ margin:0; padding:0; box-sizing:border-box; }
+
+body{
+  background:var(--void);
+  color:var(--star);
+  font-family:var(--font-body);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+#stars-canvas{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+}
+
+.nebula-bg{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 20%, rgba(129,140,248,0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 80% 80%, rgba(192,132,252,0.10) 0%, transparent 70%);
+}
+
+.app{ position:relative; z-index:1; }
+
+/* AUTH */
+#auth-screen{
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:2rem;
+}
+
+.auth-card{
+  width:100%;
+  max-width:420px;
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:24px;
+  padding:3rem 2.5rem;
+  backdrop-filter:blur(20px);
+  box-shadow:0 0 80px rgba(129,140,248,0.08);
+}
+
+.logo{
+  font-family:var(--font-head);
+  font-size:1.6rem;
+  font-weight:900;
+  letter-spacing:0.1em;
+  background:linear-gradient(135deg,var(--pulse),var(--nova),var(--glow));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  margin-bottom:0.25rem;
+}
+
+.logo-sub{
+  font-size:0.72rem;
+  color:rgba(255,255,255,0.3);
+  letter-spacing:0.25em;
+  text-transform:uppercase;
+  margin-bottom:2.5rem;
+}
+
+.auth-tabs{
+  display:flex;
+  background:rgba(255,255,255,0.04);
+  border-radius:10px;
+  padding:4px;
+  margin-bottom:2rem;
+}
+
+.auth-tab{
+  flex:1;
+  padding:0.6rem;
+  border:none;
+  background:transparent;
+  color:rgba(255,255,255,0.4);
+  font-family:var(--font-body);
+  font-size:0.875rem;
+  font-weight:500;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+.auth-tab.active{
+  background:rgba(129,140,248,0.2);
+  color:var(--star);
+}
+
+.form-group{ margin-bottom:1.25rem; }
+.form-group label{
+  display:block;
+  font-size:0.72rem;
+  letter-spacing:0.12em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,0.4);
+  margin-bottom:0.5rem;
+}
+
+.form-group input{
+  width:100%;
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:10px;
+  padding:0.85rem 1rem;
+  color:var(--star);
+  font-family:var(--font-body);
+  font-size:0.95rem;
+  outline:none;
+}
+
+.btn-primary{
+  width:100%;
+  padding:0.9rem;
+  background:linear-gradient(135deg,var(--pulse),var(--nova));
+  border:none;
+  border-radius:10px;
+  color:white;
+  font-family:var(--font-head);
+  font-size:0.78rem;
+  font-weight:600;
+  letter-spacing:0.12em;
+  cursor:pointer;
+  margin-top:0.5rem;
+}
+
+.error-msg{
+  color:#f87171;
+  font-size:0.8rem;
+  margin-top:0.75rem;
+  text-align:center;
+  display:none;
+}
+
+/* DASHBOARD */
+#dashboard{
+  display:none;
+  min-height:100vh;
+  padding:2rem;
+  max-width:800px;
+  margin:0 auto;
+}
+
+.nav{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:2.5rem;
+  padding-bottom:1.5rem;
+  border-bottom:1px solid var(--glass-border);
+}
+
+.nav-logo{
+  font-family:var(--font-head);
+  font-size:1.1rem;
+  font-weight:900;
+  letter-spacing:0.12em;
+  background:linear-gradient(135deg,var(--pulse),var(--nova));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+
+.nav-right{ display:flex; align-items:center; gap:1rem; }
+
+.user-chip{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:999px;
+  padding:0.4rem 1rem;
+  font-size:0.8rem;
+  color:rgba(255,255,255,0.6);
+}
+
+.btn-logout{
+  background:transparent;
+  border:1px solid rgba(255,255,255,0.1);
+  color:rgba(255,255,255,0.4);
+  padding:0.4rem 1rem;
+  border-radius:999px;
+  font-size:0.75rem;
+  cursor:pointer;
+}
+
+.balance-hero{
+  background:linear-gradient(135deg,rgba(129,140,248,0.1),rgba(192,132,252,0.1));
+  border:1px solid rgba(129,140,248,0.15);
+  border-radius:20px;
+  padding:2.5rem;
+  margin-bottom:1.5rem;
+}
+
+.balance-label{
+  font-size:0.7rem;
+  letter-spacing:0.2em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,0.35);
+  margin-bottom:0.5rem;
+}
+
+.balance-amount{
+  font-family:var(--font-head);
+  font-size:3rem;
+  font-weight:800;
+  margin-bottom:0.5rem;
+}
+
+.balance-usd{
+  font-size:0.875rem;
+  color:rgba(255,255,255,0.3);
+  margin-bottom:1.5rem;
+}
+
+.panel{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  border-radius:16px;
+  padding:1.75rem;
+}
+
+.panel-title{
+  font-family:var(--font-head);
+  font-size:0.65rem;
+  letter-spacing:0.2em;
+  text-transform:uppercase;
+  color:rgba(255,255,255,0.35);
+  margin-bottom:1.25rem;
+}
+
+.receive-address{
+  background:rgba(52,211,153,0.05);
+  border:1px solid rgba(52,211,153,0.15);
+  border-radius:10px;
+  padding:1rem;
+  font-family:monospace;
+  font-size:0.82rem;
+  color:var(--credit);
+  word-break:break-all;
+  margin-bottom:1rem;
+}
+
+.btn-copy{
+  width:100%;
+  padding:0.8rem;
+  background:rgba(52,211,153,0.1);
+  border:1px solid rgba(52,211,153,0.2);
+  border-radius:10px;
+  color:var(--credit);
+  margin-bottom:0.75rem;
+  cursor:pointer;
+}
+
+.btn-metamask{
+  width:100%;
+  padding:0.8rem;
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:10px;
+  color:var(--star);
+  cursor:pointer;
+}
+
+#toast{
+  position:fixed;
+  bottom:2rem;
+  left:50%;
+  transform:translateX(-50%);
+  background:rgba(15,15,35,0.95);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:999px;
+  padding:0.75rem 1.5rem;
+  z-index:999;
+  display: none; /* Hidden by default */
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="stars-canvas"></canvas>
+<div class="nebula-bg"></div>
+
+<div class="app">
+
+  <!-- AUTH SCREEN -->
+  <div id="auth-screen">
+    <div class="auth-card">
+      <div class="logo">NOVABANK</div>
+      <div class="logo-sub">Galactic Wallet Network</div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchTab('login')">Sign In</button>
+        <button class="auth-tab" onclick="switchTab('signup')">Sign Up</button>
+      </div>
+
+      <div id="login-form">
+        <div class="form-group"><label>Username</label><input type="text" id="login-username"/></div>
+        <div class="form-group"><label>Password</label><input type="password" id="login-password"/></div>
+        <button class="btn-primary" onclick="handleLogin()">LAUNCH INTO NOVA</button>
+        <div class="error-msg" id="login-error"></div>
+      </div>
+
+      <div id="signup-form" style="display:none">
+        <div class="form-group"><label>Username</label><input type="text" id="signup-username"/></div>
+        <div class="form-group"><label>Password</label><input type="password" id="signup-password"/></div>
+        <button class="btn-primary" onclick="handleSignup()">CREATE NOVA ACCOUNT</button>
+        <div class="error-msg" id="signup-error"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard">
+    <div class="nav">
+      <div class="nav-logo">NOVABANK</div>
+      <div class="nav-right">
+        <div class="user-chip" id="nav-user">—</div>
+        <button class="btn-logout" onclick="logout()">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="balance-hero">
+      <div class="balance-label">Total Balance</div>
+      <div class="balance-amount" id="balance-eth">—</div>
+      <div class="balance-usd" id="balance-usd">Connect MetaMask to see your balance</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Wallet Address</div>
+      <div class="receive-address" id="receive-address">Not connected</div>
+      <button class="btn-copy" onclick="copyAddress()">COPY ADDRESS</button>
+      <button class="btn-metamask" onclick="connectMetaMask()">🦊 Connect MetaMask</button>
+      <br><br>
+      <div class="panel-title">Send ETH</div>
+      <div class="form-group">
+        <label>Recipient Address</label>
+        <input type="text" id="send-address" placeholder="0x..."/>
+      </div>
+      <div class="form-group">
+        <label>Amount (ETH)</label>
+        <input type="number" id="send-amount" step="0.0001" placeholder="0.001"/>
+      </div>
+      <button class="btn-primary" onclick="sendETH()">SEND ETH</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* STAR BACKGROUND SYSTEM */
+const canvas = document.getElementById('stars-canvas');
+const ctx = canvas.getContext('2d');
+let stars = [];
+function resizeCanvas(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+function initStars(){
+  stars = [];
+  for(let i=0;i<180;i++){
+    stars.push({ x:Math.random()*canvas.width, y:Math.random()*canvas.height, r:Math.random()*1.2, o:Math.random()*0.6+0.1 });
+  }
+}
+function drawStars(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  stars.forEach(s=>{
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,255,255,${s.o})`; ctx.fill();
+  });
+  requestAnimationFrame(drawStars);
+}
+resizeCanvas(); initStars(); drawStars();
+window.addEventListener('resize',()=>{ resizeCanvas(); initStars(); });
+
+/* APP STATE */
+let currentUser = null;
+let provider = null;
+let signer = null;
+let walletAddress = null;
+
+/* LOCAL STORAGE HELPERS */
+const getUsers = () => JSON.parse(localStorage.getItem('nova_users') || '{}');
+const saveUsers = users => localStorage.setItem('nova_users', JSON.stringify(users));
+
+/* UI HELPERS */
+function switchTab(tab){
+  document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('signup-form').style.display = tab === 'signup' ? 'block' : 'none';
+  document.querySelectorAll('.auth-tab')[0].classList.toggle('active', tab === 'login');
+  document.querySelectorAll('.auth-tab')[1].classList.toggle('active', tab === 'signup');
+}
+
+function showError(id,msg){
+  const e=document.getElementById(id); e.textContent=msg; e.style.display='block';
+}
+
+function hideError(id){ document.getElementById(id).style.display='none'; }
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.display='block';
+  setTimeout(()=>{ t.style.display='none'; }, 4000);
+}
+
+/* AUTH LOGIC */
+function handleSignup(){
+  const u=document.getElementById('signup-username').value.trim();
+  const p=document.getElementById('signup-password').value;
+  hideError('signup-error');
+  if(!u || !p) return showError('signup-error','Please fill in all fields.');
+  const users=getUsers();
+  if(users[u]) return showError('signup-error','Username already exists.');
+  users[u] = { password:btoa(p) };
+  saveUsers(users);
+  currentUser = { username:u };
+  enterDashboard();
+}
+
+function handleLogin(){
+  const u=document.getElementById('login-username').value.trim();
+  const p=document.getElementById('login-password').value;
+  hideError('login-error');
+  const users=getUsers();
+  if(!users[u]) return showError('login-error','User not found.');
+  if(users[u].password !== btoa(p)) return showError('login-error','Incorrect password.');
+  currentUser = { username:u };
+  enterDashboard();
+}
+
+function enterDashboard(){
+  document.getElementById('auth-screen').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+  document.getElementById('nav-user').textContent = '@' + currentUser.username;
+}
+
+function logout(){
+  currentUser = null; walletAddress = null; provider = null; signer = null;
+  document.getElementById('auth-screen').style.display='flex';
+  document.getElementById('dashboard').style.display='none';
+}
+
+/* --- BLOCKCHAIN LOGIC (FIXED) --- */
+
+async function connectMetaMask() {
+  if (!window.ethereum) {
+    showToast('Please install MetaMask.');
+    return;
+  }
+
+  try {
+    // 1. Initialize Ethers Provider
+    provider = new ethers.providers.Web3Provider(window.ethereum);
+
+    // 2. Request Accounts
+    await provider.send("eth_requestAccounts", []);
+    signer = provider.getSigner();
+    walletAddress = await signer.getAddress();
+
+    // 3. Network Check (Sepolia ID: 11155111)
+    const network = await provider.getNetwork();
+    const chainId = Number(network.chainId);
+
+    if (chainId !== 11155111) {
+      showToast('Wrong network. Attempting to switch...');
+      try {
+        await window.ethereum.request({
+          method: 'wallet_switchEthereumChain',
+          params: [{ chainId: '0xaa36a7' }], // 11155111 in hex
+        });
+        // Restart connection after switch
+        setTimeout(connectMetaMask, 500);
+        return;
+      } catch (switchError) {
+        showToast('Please manually switch to Sepolia.');
+        return;
+      }
+    }
+
+    // 4. Update UI
+    document.getElementById('receive-address').textContent = walletAddress;
+    document.getElementById('balance-usd').textContent = 'Sepolia Testnet Active';
+    await loadBalance();
+    showToast('Nova Connection Established!');
+
+  } catch (err) {
+    console.error("MetaMask Error:", err);
+    showToast('Connection failed: ' + (err.message || 'Unknown error'));
+  }
+}
+
+async function loadBalance(){
+  if(!provider || !walletAddress) return;
+  try{
+    const bal = await provider.getBalance(walletAddress);
+    const eth = parseFloat(ethers.utils.formatEther(bal)).toFixed(4);
+    document.getElementById('balance-eth').textContent = eth + ' ETH';
+  }catch(err){ console.error(err); }
+}
+
+async function sendETH(){
+  if(!signer){ showToast('Connect MetaMask first.'); return; }
+  const to = document.getElementById('send-address').value.trim();
+  const amount = document.getElementById('send-amount').value.trim();
+  if(!to || !amount){ showToast('Fill out all fields.'); return; }
+
+  try{
+    showToast('Broadcasting to Galaxy...');
+    const tx = await signer.sendTransaction({
+      to: to,
+      value: ethers.utils.parseEther(amount)
+    });
+    showToast('Mining Transaction...');
+    await tx.wait();
+    showToast('Transfer Complete!');
+    await loadBalance();
+  }catch(err){
+    console.error(err);
+    showToast('Transaction Failed.');
+  }
+}
+
+function copyAddress(){
+  const addr = document.getElementById('receive-address').textContent;
+  if(addr.includes('Not')) return;
+  navigator.clipboard.writeText(addr);
+  showToast('Address copied to clipboard.');
+}
+
+/* EVENT LISTENERS FOR METAMASK */
+if (window.ethereum) {
+  window.ethereum.on('accountsChanged', () => window.location.reload());
+  window.ethereum.on('chainChanged', () => window.location.reload());
+}
+</script>
+</body>
+</html>
